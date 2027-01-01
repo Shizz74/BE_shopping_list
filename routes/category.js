@@ -1,24 +1,26 @@
 const router = require('express').Router();
 const categorySchema = require('../models/category');
 const { asyncHandler } = require('../middleware/errors');
+const { checkNewId, findCreated, isOther, createOnce } = require('../middleware/create-once');
 
 
 //Create a new category
-router.post('/category', asyncHandler(async (req, res) => {
+router.post('/category', checkNewId, asyncHandler(async (req, res) => {
+    const { _id } = req.body;
+    const created = await findCreated(categorySchema, _id);
+    if (created) return res.send(created);
 
     const categoryExist = await categorySchema.findOne({ name: req.body.name });
-    if (categoryExist) return res.status(400).send('category_exist');
+    if (isOther(categoryExist, _id)) return res.status(400).send('category_exist');
 
     const colorExist = await categorySchema.findOne({ color: req.body.color });
-    if (colorExist) return res.status(400).send('color_exist');
+    if (isOther(colorExist, _id)) return res.status(400).send('color_exist');
 
     //Create category
-    const category = new categorySchema({
+    res.send(await createOnce(categorySchema, _id, {
         name: req.body.name,
         color: req.body.color
-    });
-
-    res.send(await category.save());
+    }));
 }))
 
 //Get all categries

@@ -1,17 +1,22 @@
 const router = require("express").Router();
 const productSchema = require("../models/product");
 const { asyncHandler } = require("../middleware/errors");
+const { checkNewId, findCreated, isOther, createOnce } = require("../middleware/create-once");
 
 //How much one click on plus or minus changes the amount to buy
 const amountByUnit = { sztuk: 1, kilogramów: 1, gram: 100 };
 
 //Create a new product
-router.post("/product", asyncHandler(async (req, res) => {
+router.post("/product", checkNewId, asyncHandler(async (req, res) => {
+  const { _id } = req.body;
+  const created = await findCreated(productSchema, _id);
+  if (created) return res.send(await created.populate("categoryId"));
+
   const productExist = await productSchema.findOne({ name: req.body.name });
-  if (productExist) return res.status(400).send("product_exist");
+  if (isOther(productExist, _id)) return res.status(400).send("product_exist");
 
   //Create product
-  const product = new productSchema({
+  const product = await createOnce(productSchema, _id, {
     name: req.body.name,
     categoryId: req.body.categoryId,
     unit: req.body.unit,
@@ -19,9 +24,8 @@ router.post("/product", asyncHandler(async (req, res) => {
     amountToBuy: 0,
   });
 
-  const savedProduct = await product.save();
   //Same shape as in GET /products, so it can be added to a list right away
-  res.send(await savedProduct.populate("categoryId"));
+  res.send(await product.populate("categoryId"));
 }));
 
 //Get all products and connect them with category from other collection
