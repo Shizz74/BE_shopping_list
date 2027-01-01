@@ -1,72 +1,56 @@
 const router = require("express").Router();
 const productSchema = require("../models/product");
+const { asyncHandler } = require("../middleware/errors");
+
+//How much one click on plus or minus changes the amount to buy
+const amountByUnit = { sztuk: 1, kilogramów: 1, gram: 100 };
 
 //Create a new product
-router.post("/product", async (req, res) => {
+router.post("/product", asyncHandler(async (req, res) => {
   const productExist = await productSchema.findOne({ name: req.body.name });
   if (productExist) return res.status(400).send("product_exist");
-
-  console.log(req);
-  let amount;
-
-  if (req.body.unit === "sztuk" || req.body.unit === "kilogramów") {
-    amount = 1;
-  } else if (req.body.unit === "gram") {
-    amount = 100;
-  }
 
   //Create product
   const product = new productSchema({
     name: req.body.name,
     categoryId: req.body.categoryId,
     unit: req.body.unit,
-    amount: amount,
+    amount: amountByUnit[req.body.unit],
     amountToBuy: 0,
   });
 
-  try {
-    const savedProduct = await product.save();
-    res.send(savedProduct);
-  } catch (err) {
-    res.status(400).send(err);
-  }
-});
+  const savedProduct = await product.save();
+  //Same shape as in GET /products, so it can be added to a list right away
+  res.send(await savedProduct.populate("categoryId"));
+}));
 
 //Get all products and connect them with category from other collection
-router.get("/products", async (req, res) => {
+router.get("/products", asyncHandler(async (req, res) => {
   //"Find" with empty parametr (object) return all record
-  productSchema
-    .find({})
-    .populate("categoryId")
-    .then(function (products) {
-      res.send(products);
-    });
-});
+  res.send(await productSchema.find({}).populate("categoryId"));
+}));
 
 //Get specific product
-router.get("/product/:id", async (req, res) => {
-  productSchema.findById({ _id: req.params.id }).then(function (product) {
-    res.send(product);
-  });
-});
+router.get("/product/:id", asyncHandler(async (req, res) => {
+  res.send(await productSchema.findById(req.params.id));
+}));
 
 //Delete specific product
-router.delete("/product/:id", async (req, res) => {
-  productSchema
-    .findByIdAndDelete({ _id: req.params.id })
-    .then(function (product) {
-      res.send(product);
-    });
+router.delete("/product/:id", asyncHandler(async (req, res) => {
+  res.send(await productSchema.findByIdAndDelete(req.params.id));
   //Add error when e.g element doesn't exist
-});
+}));
 
 //Edit specific product
+router.put("/product/update/:id", asyncHandler(async (req, res) => {
+  const product = await productSchema.findById(req.params.id);
+  if (!product) return res.status(404).send("product_not_found");
 
-router.put("/product/update/:id", async (req, res) => {
-  productSchema
-    .findByIdAndUpdate({ _id: req.params.id }, req.body)
-    .then(function (req) {
-      res.send(req);
-    });
-});
+  const unitChanged = req.body.unit && req.body.unit !== product.unit;
+  product.set(req.body);
+  if (unitChanged) product.amount = amountByUnit[req.body.unit];
+
+  res.send(await product.save());
+}));
+
 module.exports = router;
