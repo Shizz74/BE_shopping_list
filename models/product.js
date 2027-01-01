@@ -21,6 +21,11 @@ const productSchema = new mongoose.Schema({
     type: Boolean,
     default: true,
   },
+  //Shared by everyone, favourites come first when adding to a list
+  favourite: {
+    type: Boolean,
+    default: false,
+  },
   date: {
     type: Date,
     default: Date.now
