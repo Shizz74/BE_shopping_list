@@ -10,6 +10,7 @@ const apiRoute = require("./routes/api");
 const productRoute = require("./routes/products");
 const categoryRoute = require("./routes/category");
 const listsRoute = require("./routes/lists");
+const { errorHandler } = require("./middleware/errors");
 
 const app = express();
 
@@ -31,6 +32,7 @@ mongoose
   });
 
 app.use(apiRoute, productRoute, categoryRoute, listsRoute);
+app.use(errorHandler);
 
 const port = process.env.PORT || 3000;
 
