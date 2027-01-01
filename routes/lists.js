@@ -2,20 +2,20 @@ const router = require('express').Router();
 const mongoose = require('mongoose');
 const listsSchema = require('../models/lists');
 const { asyncHandler } = require('../middleware/errors');
+const { checkNewId, findCreated, isOther, createOnce } = require('../middleware/create-once');
 
 
 //Create a new list
-router.post('/list', asyncHandler(async (req, res) => {
+router.post('/list', checkNewId, asyncHandler(async (req, res) => {
+    const { _id } = req.body;
+    const created = await findCreated(listsSchema, _id);
+    if (created) return res.send(created);
 
     const listExist = await listsSchema.findOne({ name: req.body.name });
-    if (listExist) return res.status(400).send('list_exist');
+    if (isOther(listExist, _id)) return res.status(400).send('list_exist');
 
     //Create list
-    const list = new listsSchema({
-        name: req.body.name
-    });
-
-    res.send(await list.save());
+    res.send(await createOnce(listsSchema, _id, { name: req.body.name }));
 }))
 
 //Get all lists
